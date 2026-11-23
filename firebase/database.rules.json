@@ -1,0 +1,20 @@
+{
+  "rules": {
+    "gasvent": {
+      "v1": {
+        "users": {
+          "$uid": {
+            ".read": "auth != null && $uid === auth.uid",
+            ".write": "auth != null && $uid === auth.uid"
+          }
+        },
+        "workspaces": {
+          "$uid": {
+            ".read": "auth != null && $uid === auth.uid",
+            ".write": "auth != null && $uid === auth.uid"
+          }
+        }
+      }
+    }
+  }
+}
