@@ -3,6 +3,7 @@ package com.gvent.app.di
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.gvent.app.R
+import com.gvent.app.data.ArduinoWifiRepository
 import com.gvent.app.data.firebase.FirebaseAuthRepository
 import com.gvent.app.data.firebase.FirebaseWorkspaceRepository
 import com.gvent.app.data.model.AppUser
@@ -41,7 +42,10 @@ object ServiceLocator {
                 return
             }
             authRepository = FirebaseAuthRepository()
-            workspaceRepository = FirebaseWorkspaceRepository()
+            workspaceRepository = ArduinoWifiRepository(
+                delegate = FirebaseWorkspaceRepository(),
+                defaultArduinoUrl = "http://192.168.43.100"
+            )
             ready = true
         } catch (error: Throwable) {
             ready = false
