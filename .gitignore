@@ -6,4 +6,3 @@ app/build/
 .kotlin/
 local.properties
 captures/
-app/google-services.json

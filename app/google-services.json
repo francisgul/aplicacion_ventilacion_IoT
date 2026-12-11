@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "777105296681",
+    "firebase_url": "https://gvent-d67b4-default-rtdb.firebaseio.com",
+    "project_id": "gvent-d67b4",
+    "storage_bucket": "gvent-d67b4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:777105296681:android:f42e73ee7ebd0b1c81bb38",
+        "android_client_info": {
+          "package_name": "com.gvent.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA399qGKfWt1Y-ZDEx5yngv_kOJ5kaWUFw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
