@@ -64,7 +64,12 @@ class ArduinoWifiRepository(
         val params = mutableListOf<String>()
 
         operations.filterIsInstance<WorkspaceOperation.ControlsOperation>().forEach { op ->
-            op.patch.running?.let { params.add("running=$it") }
+            op.patch.running?.let { isRunning ->
+                params.add("running=$isRunning")
+                if (op.patch.mode == null) {
+                    params.add(if (isRunning) "mode=Manual" else "mode=Auto")
+                }
+            }
             op.patch.mode?.let { params.add("mode=$it") }
             op.patch.speed?.let { params.add("speed=$it") }
             op.patch.warning?.let { params.add("warning=$it") }

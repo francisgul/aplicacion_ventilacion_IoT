@@ -1,0 +1,161 @@
+#include <WiFiS3.h>
+#include <DHT.h>
+
+char ssid[] = "NOMBRE_DE_TU_WIFI";
+char pass[] = "CLAVE_DE_TU_WIFI";
+WiFiServer server(80);
+
+#define DHTPIN 2
+#define DHTTYPE DHT11
+#define PIN_GAS A0
+#define PIN_RELE 3
+#define LED_VERDE 4
+#define LED_AMARILLO 5
+#define LED_ROJO 6
+
+DHT dht(DHTPIN, DHTTYPE);
+
+float temperatura = 24.0;
+float humedad = 50.0;
+int nivelGas = 150;
+bool running = false;
+String mode = "Auto";
+int warningThreshold = 250;
+int dangerThreshold = 450;
+
+unsigned long tiempoAnterior = 0;
+const long intervaloMuestreo = 2000;
+
+void setup() {
+  Serial.begin(9600);
+  dht.begin();
+
+  pinMode(PIN_RELE, OUTPUT);
+  pinMode(LED_VERDE, OUTPUT);
+  pinMode(LED_AMARILLO, OUTPUT);
+  pinMode(LED_ROJO, OUTPUT);
+
+  digitalWrite(PIN_RELE, LOW);
+  actualizarLEDs();
+
+  while (WiFi.begin(ssid, pass) != WL_CONNECTED) {
+    Serial.println("Conectando a WiFi...");
+    delay(1000);
+  }
+
+  while (WiFi.localIP() == IPAddress(0, 0, 0, 0)) {
+    Serial.println("Esperando asignacion de IP...");
+    delay(500);
+  }
+
+  server.begin();
+  Serial.print("CONECTADO! IP: http://");
+  Serial.println(WiFi.localIP());
+}
+
+void loop() {
+  unsigned long tiempoActual = millis();
+  if (tiempoActual - tiempoAnterior >= intervaloMuestreo) {
+    tiempoAnterior = tiempoActual;
+    leerSensoresYControlar();
+  }
+
+  WiFiClient client = server.available();
+  if (client) {
+    String request = "";
+    while (client.connected()) {
+      if (client.available()) {
+        char c = client.read();
+        request += c;
+        if (c == '\n') {
+          procesarPeticion(request);
+
+          client.println("HTTP/1.1 200 OK");
+          client.println("Content-Type: application/json");
+          client.println("Connection: close");
+          client.println();
+          client.print("{\"temp\":");
+          client.print(temperatura);
+          client.print(",\"hum\":");
+          client.print(humedad);
+          client.print(",\"gas\":");
+          client.print(nivelGas);
+          client.print(",\"running\":");
+          client.print(running ? "true" : "false");
+          client.print(",\"mode\":\"");
+          client.print(mode);
+          client.println("\"}");
+          break;
+        }
+      }
+    }
+    delay(1);
+    client.stop();
+  }
+}
+
+void procesarPeticion(String req) {
+  if (req.indexOf("GET /cmd?") >= 0) {
+    if (req.indexOf("mode=Manual") >= 0) {
+      mode = "Manual";
+    } else if (req.indexOf("mode=Auto") >= 0) {
+      mode = "Auto";
+    }
+
+    if (req.indexOf("running=true") >= 0) {
+      mode = "Manual";
+      running = true;
+      digitalWrite(PIN_RELE, HIGH);
+    } else if (req.indexOf("running=false") >= 0) {
+      running = false;
+      digitalWrite(PIN_RELE, LOW);
+    }
+
+    int idxWarn = req.indexOf("warning=");
+    if (idxWarn >= 0) {
+      warningThreshold = req.substring(idxWarn + 8).toInt();
+    }
+
+    int idxDanger = req.indexOf("danger=");
+    if (idxDanger >= 0) {
+      dangerThreshold = req.substring(idxDanger + 7).toInt();
+    }
+
+    actualizarLEDs();
+  }
+}
+
+void leerSensoresYControlar() {
+  float t = dht.readTemperature();
+  float h = dht.readHumidity();
+  if (!isnan(t)) temperatura = t;
+  if (!isnan(h)) humedad = h;
+  nivelGas = analogRead(PIN_GAS);
+
+  if (mode == "Auto") {
+    if (temperatura >= 28.0 || nivelGas >= dangerThreshold) {
+      running = true;
+      digitalWrite(PIN_RELE, HIGH);
+    } else {
+      running = false;
+      digitalWrite(PIN_RELE, LOW);
+    }
+  }
+  actualizarLEDs();
+}
+
+void actualizarLEDs() {
+  if (temperatura >= 28.0 || nivelGas >= dangerThreshold) {
+    digitalWrite(LED_VERDE, LOW);
+    digitalWrite(LED_AMARILLO, LOW);
+    digitalWrite(LED_ROJO, HIGH);
+  } else if (mode == "Manual" || nivelGas >= warningThreshold) {
+    digitalWrite(LED_VERDE, LOW);
+    digitalWrite(LED_AMARILLO, HIGH);
+    digitalWrite(LED_ROJO, LOW);
+  } else {
+    digitalWrite(LED_VERDE, HIGH);
+    digitalWrite(LED_AMARILLO, LOW);
+    digitalWrite(LED_ROJO, LOW);
+  }
+}

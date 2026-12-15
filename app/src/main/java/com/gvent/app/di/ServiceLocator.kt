@@ -44,7 +44,7 @@ object ServiceLocator {
             authRepository = FirebaseAuthRepository()
             workspaceRepository = ArduinoWifiRepository(
                 delegate = FirebaseWorkspaceRepository(),
-                defaultArduinoUrl = "http://192.168.43.100"
+                defaultArduinoUrl = "http://10.116.109.10"
             )
             ready = true
         } catch (error: Throwable) {
