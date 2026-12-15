@@ -8,19 +8,20 @@ WiFiServer server(80);
 #define DHTPIN 2
 #define DHTTYPE DHT11
 #define PIN_GAS A0
-#define PIN_RELE 7
-#define LED_VERDE 8
-#define LED_AMARILLO 9
-#define LED_ROJO 10
+#define PIN_RELE 3
+#define LED_VERDE 4
+#define LED_AMARILLO 5
+#define LED_ROJO 6
 
 DHT dht(DHTPIN, DHTTYPE);
 
 float temperatura = 24.0;
+float humedad = 50.0;
 int nivelGas = 150;
 bool running = false;
 String mode = "Auto";
-int warningThreshold = 300;
-int dangerThreshold = 500;
+int warningThreshold = 250;
+int dangerThreshold = 450;
 
 unsigned long tiempoAnterior = 0;
 const long intervaloMuestreo = 2000;
@@ -75,6 +76,8 @@ void loop() {
           client.println();
           client.print("{\"temp\":");
           client.print(temperatura);
+          client.print(",\"hum\":");
+          client.print(humedad);
           client.print(",\"gas\":");
           client.print(nivelGas);
           client.print(",\"running\":");
@@ -124,11 +127,13 @@ void procesarPeticion(String req) {
 
 void leerSensoresYControlar() {
   float t = dht.readTemperature();
+  float h = dht.readHumidity();
   if (!isnan(t)) temperatura = t;
+  if (!isnan(h)) humedad = h;
   nivelGas = analogRead(PIN_GAS);
 
   if (mode == "Auto") {
-    if (temperatura > 28.0 || nivelGas > dangerThreshold) {
+    if (temperatura >= 28.0 || nivelGas >= dangerThreshold) {
       running = true;
       digitalWrite(PIN_RELE, HIGH);
     } else {
@@ -140,11 +145,11 @@ void leerSensoresYControlar() {
 }
 
 void actualizarLEDs() {
-  if (temperatura > 28.0 || nivelGas > dangerThreshold) {
+  if (temperatura >= 28.0 || nivelGas >= dangerThreshold) {
     digitalWrite(LED_VERDE, LOW);
     digitalWrite(LED_AMARILLO, LOW);
     digitalWrite(LED_ROJO, HIGH);
-  } else if (mode == "Manual" || nivelGas > warningThreshold) {
+  } else if (mode == "Manual" || nivelGas >= warningThreshold) {
     digitalWrite(LED_VERDE, LOW);
     digitalWrite(LED_AMARILLO, HIGH);
     digitalWrite(LED_ROJO, LOW);
