@@ -1,8 +1,8 @@
 #include <WiFiS3.h>
 #include <DHT.h>
 
-char ssid[] = "NOMBRE_DE_TU_WIFI";
-char pass[] = "CLAVE_DE_TU_WIFI";
+char ssid[] = "Escubidupapa";
+char pass[] = "hola12345";
 WiFiServer server(80);
 
 #define DHTPIN 2
@@ -15,9 +15,10 @@ WiFiServer server(80);
 
 DHT dht(DHTPIN, DHTTYPE);
 
-float temperatura = 24.0;
-float humedad = 50.0;
-int nivelGas = 150;
+
+float temperatura = 0.0;
+float humedad = 0.0;
+int nivelGas = 0;
 bool running = false;
 String mode = "Auto";
 int warningThreshold = 250;
@@ -36,7 +37,9 @@ void setup() {
   pinMode(LED_ROJO, OUTPUT);
 
   digitalWrite(PIN_RELE, LOW);
-  actualizarLEDs();
+
+
+  leerSensoresYControlar();
 
   while (WiFi.begin(ssid, pass) != WL_CONNECTED) {
     Serial.println("Conectando a WiFi...");
@@ -49,43 +52,65 @@ void setup() {
   }
 
   server.begin();
-  Serial.print("CONECTADO! IP: http://");
+  Serial.print("CONECTADO! IP de la placa: http://");
   Serial.println(WiFi.localIP());
 }
 
 void loop() {
+
   unsigned long tiempoActual = millis();
   if (tiempoActual - tiempoAnterior >= intervaloMuestreo) {
     tiempoAnterior = tiempoActual;
     leerSensoresYControlar();
   }
 
+
   WiFiClient client = server.available();
   if (client) {
-    String request = "";
+    String firstLine = "";
+    boolean currentLineIsBlank = true;
+
     while (client.connected()) {
       if (client.available()) {
         char c = client.read();
-        request += c;
-        if (c == '\n') {
-          procesarPeticion(request);
+        
 
-          client.println("HTTP/1.1 200 OK");
-          client.println("Content-Type: application/json");
-          client.println("Connection: close");
-          client.println();
-          client.print("{\"temp\":");
-          client.print(temperatura);
-          client.print(",\"hum\":");
-          client.print(humedad);
-          client.print(",\"gas\":");
-          client.print(nivelGas);
-          client.print(",\"running\":");
-          client.print(running ? "true" : "false");
-          client.print(",\"mode\":\"");
-          client.print(mode);
-          client.println("\"}");
-          break;
+        if (c != '\r' && c != '\n' && firstLine.length() < 120) {
+          if (firstLine.indexOf("\n") == -1) {
+            firstLine += c;
+          }
+        }
+
+        if (c == '\n') {
+          if (currentLineIsBlank) {
+
+            if (firstLine.indexOf("GET /cmd?") >= 0) {
+              procesarPeticion(firstLine);
+            }
+
+
+            client.println("HTTP/1.1 200 OK");
+            client.println("Content-Type: application/json");
+            client.println("Access-Control-Allow-Origin: *");
+            client.println("Connection: close");
+            client.println();
+            
+            client.print("{\"temp\":");
+            client.print(temperatura, 1);
+            client.print(",\"hum\":");
+            client.print(humedad, 1);
+            client.print(",\"gas\":");
+            client.print(nivelGas);
+            client.print(",\"running\":");
+            client.print(running ? "true" : "false");
+            client.print(",\"mode\":\"");
+            client.print(mode);
+            client.println("\"}");
+            break;
+          }
+          currentLineIsBlank = true;
+        } else if (c != '\r') {
+          currentLineIsBlank = false;
         }
       }
     }
@@ -95,42 +120,51 @@ void loop() {
 }
 
 void procesarPeticion(String req) {
-  if (req.indexOf("GET /cmd?") >= 0) {
-    if (req.indexOf("mode=Manual") >= 0) {
-      mode = "Manual";
-    } else if (req.indexOf("mode=Auto") >= 0) {
-      mode = "Auto";
-    }
 
-    if (req.indexOf("running=true") >= 0) {
-      mode = "Manual";
-      running = true;
-      digitalWrite(PIN_RELE, HIGH);
-    } else if (req.indexOf("running=false") >= 0) {
-      running = false;
-      digitalWrite(PIN_RELE, LOW);
-    }
-
-    int idxWarn = req.indexOf("warning=");
-    if (idxWarn >= 0) {
-      warningThreshold = req.substring(idxWarn + 8).toInt();
-    }
-
-    int idxDanger = req.indexOf("danger=");
-    if (idxDanger >= 0) {
-      dangerThreshold = req.substring(idxDanger + 7).toInt();
-    }
-
-    actualizarLEDs();
+  if (req.indexOf("mode=Manual") >= 0) {
+    mode = "Manual";
+  } else if (req.indexOf("mode=Auto") >= 0) {
+    mode = "Auto";
   }
+
+
+  if (req.indexOf("running=true") >= 0) {
+    mode = "Manual";
+    running = true;
+    digitalWrite(PIN_RELE, HIGH);
+  } else if (req.indexOf("running=false") >= 0) {
+    mode = "Manual";
+    running = false;
+    digitalWrite(PIN_RELE, LOW);
+  }
+
+
+  int idxWarn = req.indexOf("warning=");
+  if (idxWarn >= 0) {
+    int val = req.substring(idxWarn + 8).toInt();
+    if (val > 0) warningThreshold = val;
+  }
+
+  int idxDanger = req.indexOf("danger=");
+  if (idxDanger >= 0) {
+    int val = req.substring(idxDanger + 7).toInt();
+    if (val > 0) dangerThreshold = val;
+  }
+
+  actualizarLEDs();
 }
 
 void leerSensoresYControlar() {
   float t = dht.readTemperature();
   float h = dht.readHumidity();
+  
+
   if (!isnan(t)) temperatura = t;
   if (!isnan(h)) humedad = h;
+  
+
   nivelGas = analogRead(PIN_GAS);
+
 
   if (mode == "Auto") {
     if (temperatura >= 28.0 || nivelGas >= dangerThreshold) {
@@ -141,6 +175,7 @@ void leerSensoresYControlar() {
       digitalWrite(PIN_RELE, LOW);
     }
   }
+
   actualizarLEDs();
 }
 
